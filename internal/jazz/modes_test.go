@@ -1,9 +1,9 @@
 package jazz
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
-	"os"
 	"strings"
 	"testing"
 )

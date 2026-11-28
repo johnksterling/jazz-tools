@@ -41,6 +41,9 @@ export interface ChordDTO {
   voice2: string;
   tonalCenter: string;
   colorHex: string;
+  mode?: string;
+  modeShort?: string;
+  parentScale?: string;
 }
 
 export interface MeasureDTO {

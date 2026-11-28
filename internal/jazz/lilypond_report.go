@@ -35,7 +35,7 @@ func GenerateLilyPondFullCompanion(tune *Tune, opts CompanionPDFOptions) (string
 
 	allChords := tune.AllChords()
 	pairs, _ := VoiceLeadChords(allChords)
-	AnalyzeTonalCenters(tune)
+	AnalyzeChordModes(tune)
 	spans := GetHarmonicJourneySpans(tune)
 	devices := DetectHarmonicDevices(tune)
 
@@ -134,12 +134,13 @@ func GenerateLilyPondFullCompanion(tune *Tune, opts CompanionPDFOptions) (string
 	buf.WriteString("  \\vspace #0.3\n")
 	buf.WriteString("  \\line {\n")
 	buf.WriteString("    \\sans \\abs-fontsize #8.5 \\bold \\with-color #(rgb-color 0.35 0.40 0.48) {\n")
-	buf.WriteString("      \\pad-to-box #'(0 . 6) #'(0 . 0) \"Bar\"\n")
-	buf.WriteString("      \\pad-to-box #'(0 . 6) #'(0 . 0) \"Beat\"\n")
-	buf.WriteString("      \\pad-to-box #'(0 . 16) #'(0 . 0) \"Chord\"\n")
-	buf.WriteString("      \\pad-to-box #'(0 . 16) #'(0 . 0) \"Voice 1 (3/7)\"\n")
-	buf.WriteString("      \\pad-to-box #'(0 . 16) #'(0 . 0) \"Voice 2 (3/7)\"\n")
-	buf.WriteString("      \\pad-to-box #'(0 . 14) #'(0 . 0) \"Tonal Center\"\n")
+	buf.WriteString("      \\pad-to-box #'(0 . 5) #'(0 . 0) \"Bar\"\n")
+	buf.WriteString("      \\pad-to-box #'(0 . 5) #'(0 . 0) \"Beat\"\n")
+	buf.WriteString("      \\pad-to-box #'(0 . 13) #'(0 . 0) \"Chord\"\n")
+	buf.WriteString("      \\pad-to-box #'(0 . 12) #'(0 . 0) \"Voice 1\"\n")
+	buf.WriteString("      \\pad-to-box #'(0 . 12) #'(0 . 0) \"Voice 2\"\n")
+	buf.WriteString("      \\pad-to-box #'(0 . 10) #'(0 . 0) \"Center\"\n")
+	buf.WriteString("      \\pad-to-box #'(0 . 26) #'(0 . 0) \"Mode (Parent Scale)\"\n")
 	buf.WriteString("    }\n")
 	buf.WriteString("  }\n")
 	buf.WriteString("  \\with-color #(rgb-color 0.78 0.82 0.88) \\draw-hline\n")
@@ -158,14 +159,19 @@ func GenerateLilyPondFullCompanion(tune *Tune, opts CompanionPDFOptions) (string
 			if color == "" {
 				color = "(rgb-color 0.12 0.16 0.23)"
 			}
+			modeLabel := tc.Mode
+			if tc.ParentScale != "" {
+				modeLabel = fmt.Sprintf("%s (%s)", tc.Mode, tc.ParentScale)
+			}
 			buf.WriteString("  \\line {\n")
 			buf.WriteString("    \\sans \\abs-fontsize #8.5 {\n")
-			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 6) #'(0 . 0) \\with-color #(rgb-color 0.40 0.45 0.52) \"%d\"\n", m.Number))
-			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 6) #'(0 . 0) \\with-color #(rgb-color 0.40 0.45 0.52) \"%.1f\"\n", tc.BeatOffset+1.0))
-			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 16) #'(0 . 0) \\bold \"%s\"\n", escapeLilyPondString(tc.Chord.String())))
-			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 16) #'(0 . 0) \"%s\"\n", escapeLilyPondString(p.Voice1.String())))
-			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 16) #'(0 . 0) \"%s\"\n", escapeLilyPondString(p.Voice2.String())))
-			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 14) #'(0 . 0) \\bold \\with-color #%s \"%s\"\n", color, escapeLilyPondString(tc.TonalCenter)))
+			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 5) #'(0 . 0) \\with-color #(rgb-color 0.40 0.45 0.52) \"%d\"\n", m.Number))
+			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 5) #'(0 . 0) \\with-color #(rgb-color 0.40 0.45 0.52) \"%.1f\"\n", tc.BeatOffset+1.0))
+			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 13) #'(0 . 0) \\bold \"%s\"\n", escapeLilyPondString(tc.Chord.String())))
+			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 12) #'(0 . 0) \"%s\"\n", escapeLilyPondString(p.Voice1.String())))
+			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 12) #'(0 . 0) \"%s\"\n", escapeLilyPondString(p.Voice2.String())))
+			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 10) #'(0 . 0) \\bold \\with-color #%s \"%s\"\n", color, escapeLilyPondString(tc.TonalCenter)))
+			buf.WriteString(fmt.Sprintf("      \\pad-to-box #'(0 . 26) #'(0 . 0) \\with-color #(rgb-color 0.30 0.35 0.42) \"%s\"\n", escapeLilyPondString(modeLabel)))
 			buf.WriteString("    }\n")
 			buf.WriteString("  }\n")
 		}

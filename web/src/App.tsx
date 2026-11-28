@@ -41,6 +41,7 @@ export const App: React.FC = () => {
   const [batchFullReport, setBatchFullReport] = useState<boolean>(true);
   const [batchForceVision, setBatchForceVision] = useState<boolean>(false);
   const [batchStatus, setBatchStatus] = useState<string | null>(null);
+  const [showModesOnScore, setShowModesOnScore] = useState<boolean>(false);
 
   // Results & status
   const [loading, setLoading] = useState<boolean>(false);
@@ -172,9 +173,10 @@ export const App: React.FC = () => {
       setLoadingSvg(true);
       (async () => {
         try {
+          const modesQuery = showModesOnScore ? '?modes=1' : '';
           let svgRes: Response;
           if (effectiveXml) {
-            svgRes = await fetch('/api/companion/svg', {
+            svgRes = await fetch(`/api/companion/svg${modesQuery}`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ content: effectiveXml }),
@@ -184,7 +186,7 @@ export const App: React.FC = () => {
             svgForm.append('file', payload.file);
             if (apiKey) svgForm.append('apiKey', apiKey);
             if (visionModel) svgForm.append('model', visionModel);
-            svgRes = await fetch('/api/companion/svg', {
+            svgRes = await fetch(`/api/companion/svg${modesQuery}`, {
               method: 'POST',
               body: svgForm,
             });
@@ -194,7 +196,7 @@ export const App: React.FC = () => {
               content: payload.content,
               standard: payload.standard,
             });
-            svgRes = await fetch('/api/companion/svg', {
+            svgRes = await fetch(`/api/companion/svg${modesQuery}`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: jsonBody,
@@ -341,6 +343,7 @@ export const App: React.FC = () => {
           body: JSON.stringify({
             content: scoreXml,
             full,
+            modes: showModesOnScore,
             apiKey: effectiveKey || undefined,
             model: visionModel || undefined,
           }),
@@ -349,6 +352,7 @@ export const App: React.FC = () => {
         const formData = new FormData();
         formData.append('file', selectedFile);
         if (full) formData.append('full', 'true');
+        if (showModesOnScore) formData.append('modes', 'true');
         if (effectiveKey) formData.append('apiKey', effectiveKey);
         if (visionModel) formData.append('model', visionModel);
         res = await fetch('/api/companion/pdf', { method: 'POST', body: formData });
@@ -358,6 +362,7 @@ export const App: React.FC = () => {
           content: activeTab === 'text' ? textContent.trim() : undefined,
           standard: activeTab === 'search' ? (selectedStandard?.title || analysis.title) : undefined,
           full,
+          modes: showModesOnScore,
           apiKey: effectiveKey || undefined,
           model: visionModel || undefined,
         });
@@ -845,6 +850,41 @@ export const App: React.FC = () => {
 
               {/* Download / Export Buttons */}
               <div className="flex flex-wrap items-center gap-2.5">
+                <label
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
+                    showModesOnScore
+                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                  title="Show compact chord-scale / mode tags below the guide-tone staff"
+                >
+                  <input
+                    type="checkbox"
+                    checked={showModesOnScore}
+                    onChange={async (e) => {
+                      const next = e.target.checked;
+                      setShowModesOnScore(next);
+                      if (scoreXml) {
+                        setLoadingSvg(true);
+                        try {
+                          const svgRes = await fetch(`/api/companion/svg${next ? '?modes=1' : ''}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ content: scoreXml }),
+                          });
+                          if (svgRes.ok) {
+                            const svgJson = await svgRes.json();
+                            setSvgPages(svgJson.pages || null);
+                          }
+                        } finally {
+                          setLoadingSvg(false);
+                        }
+                      }
+                    }}
+                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  Modes on Score
+                </label>
                 <button
                   onClick={handleDownloadXml}
                   disabled={!scoreXml}

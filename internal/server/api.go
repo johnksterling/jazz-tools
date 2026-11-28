@@ -53,6 +53,9 @@ type ChordDTO struct {
 	Voice2        string  `json:"voice2"`
 	TonalCenter   string  `json:"tonalCenter"`
 	ColorHex      string  `json:"colorHex"`
+	Mode          string  `json:"mode,omitempty"`
+	ModeShort     string  `json:"modeShort,omitempty"`
+	ParentScale   string  `json:"parentScale,omitempty"`
 }
 
 // MelodyNoteDTO represents a note or rest in the lead sheet melody.
@@ -252,8 +255,8 @@ func buildAnalyzeResponse(tune *jazz.Tune) AnalyzeResponse {
 	allChords := tune.AllChords()
 	pairs, _ := jazz.VoiceLeadChords(allChords)
 
-	// Run tonal center analysis and device detection
-	jazz.AnalyzeTonalCenters(tune)
+	// Run tonal center analysis, mode inference, and device detection
+	jazz.AnalyzeChordModes(tune)
 	devices := jazz.DetectHarmonicDevices(tune)
 	if devices == nil {
 		devices = []jazz.HarmonicDevice{}
@@ -291,6 +294,9 @@ func buildAnalyzeResponse(tune *jazz.Tune) AnalyzeResponse {
 				Voice2:        p.Voice2.String(),
 				TonalCenter:   tc.TonalCenter,
 				ColorHex:      colorHex,
+				Mode:          tc.Mode,
+				ModeShort:     tc.ModeShort,
+				ParentScale:   tc.ParentScale,
 			})
 		}
 		for _, mn := range m.Melody {
@@ -346,10 +352,14 @@ func (s *Server) handleCompanionXML(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleCompanionPDF(w http.ResponseWriter, r *http.Request) {
 	var fullReport bool
+	var showModes bool
 	var apiKey, model string
 
 	if qFull := r.URL.Query().Get("full"); qFull == "1" || strings.EqualFold(qFull, "true") {
 		fullReport = true
+	}
+	if qModes := r.URL.Query().Get("modes"); qModes == "1" || strings.EqualFold(qModes, "true") {
+		showModes = true
 	}
 
 	contentType := r.Header.Get("Content-Type")
@@ -359,12 +369,16 @@ func (s *Server) handleCompanionPDF(w http.ResponseWriter, r *http.Request) {
 			r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 			var meta struct {
 				Full   bool   `json:"full"`
+				Modes  bool   `json:"modes"`
 				APIKey string `json:"apiKey"`
 				Model  string `json:"model"`
 			}
 			if json.Unmarshal(bodyBytes, &meta) == nil {
 				if meta.Full {
 					fullReport = true
+				}
+				if meta.Modes {
+					showModes = true
 				}
 				apiKey = meta.APIKey
 				model = meta.Model
@@ -382,6 +396,9 @@ func (s *Server) handleCompanionPDF(w http.ResponseWriter, r *http.Request) {
 		if fVal := r.FormValue("full"); fVal == "1" || strings.EqualFold(fVal, "true") {
 			fullReport = true
 		}
+		if mVal := r.FormValue("modes"); mVal == "1" || strings.EqualFold(mVal, "true") {
+			showModes = true
+		}
 		if apiKey == "" {
 			apiKey = r.FormValue("apiKey")
 		}
@@ -393,9 +410,12 @@ func (s *Server) handleCompanionPDF(w http.ResponseWriter, r *http.Request) {
 		apiKey = r.Header.Get("X-Gemini-API-Key")
 	}
 
+	cfg := jazz.DefaultAnnotationConfig()
+	cfg.ShowModes = showModes
+
 	pdfOpts := jazz.CompanionPDFOptions{
 		BarsPerLine:           0, // auto
-		AnnotationConfig:      jazz.DefaultAnnotationConfig(),
+		AnnotationConfig:      cfg,
 		IncludeAnalysisReport: fullReport,
 	}
 	if fullReport {
@@ -458,6 +478,7 @@ type CompanionSVGResponse struct {
 }
 
 func (s *Server) handleCompanionSVG(w http.ResponseWriter, r *http.Request) {
+	showModes := r.URL.Query().Get("modes") == "1" || strings.EqualFold(r.URL.Query().Get("modes"), "true")
 	tune, err := s.parseTuneFromRequest(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -465,6 +486,7 @@ func (s *Server) handleCompanionSVG(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cfg := jazz.DefaultAnnotationConfig()
+	cfg.ShowModes = showModes
 	bars := 0 // auto
 
 	lyStr, err := jazz.GenerateLilyPondScoreWithAnnotationConfig(tune, bars, cfg)

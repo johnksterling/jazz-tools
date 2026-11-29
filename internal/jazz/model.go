@@ -18,6 +18,9 @@ type TimedChord struct {
 	TonalCenterColor    string // LilyPond rgb-color string e.g. "(rgb-color 0.11 0.31 0.85)"
 	TonalCenterHex      string // Hex color e.g. "#1D4ED8"
 	IsTonalCenterChange bool   // true if this chord introduces a new tonal center
+	Mode                string // e.g. "Dorian (♮6)", "Lydian (#4)", "Phrygian Dom."
+	ModeShort           string // e.g. "Dor", "Lyd", "HM5", "Alt", "Lyd♭7"
+	ParentScale         string // e.g. "F Major", "C Harm. Min.", "Ab Mel. Min."
 }
 
 // MelodyNote represents a melody note or rest in a lead sheet measure.

@@ -68,11 +68,11 @@ func runAnalyze(tune *jazz.Tune) {
 		return
 	}
 
-	// Run tonal center analysis
-	jazz.AnalyzeTonalCenters(tune)
+	// Run tonal center and chord-scale mode analysis
+	jazz.AnalyzeChordModes(tune)
 
-	fmt.Println("Measure | Beat | Chord         | Hold (beats) | Voice 1 (3/7) | Voice 2 (3/7) | Tonal Center")
-	fmt.Println("--------+------+---------------+--------------+---------------+---------------+-------------")
+	fmt.Println("Measure | Beat | Chord         | Hold (beats) | Voice 1 (3/7) | Voice 2 (3/7) | Tonal Center | Mode")
+	fmt.Println("--------+------+---------------+--------------+---------------+---------------+--------------+-------------------")
 
 	pairIdx := 0
 	for _, m := range tune.Measures {
@@ -83,8 +83,8 @@ func runAnalyze(tune *jazz.Tune) {
 				pairIdx++
 			}
 			tcInfo := jazz.GetTonalCenterInfo(tc.TonalCenter)
-			coloredCenter := fmt.Sprintf("%s%-11s\033[0m", tcInfo.AnsiColor, tc.TonalCenter)
-			fmt.Printf(" %5d  | %4.1f | %-13s | %12.1f | %-13s | %-13s | %s\n",
+			coloredCenter := fmt.Sprintf("%s%-12s\033[0m", tcInfo.AnsiColor, tc.TonalCenter)
+			fmt.Printf(" %5d  | %4.1f | %-13s | %12.1f | %-13s | %-13s | %s | %s\n",
 				m.Number,
 				tc.BeatOffset+1.0, // 1-indexed beat for musician readability
 				tc.Chord.String(),
@@ -92,6 +92,7 @@ func runAnalyze(tune *jazz.Tune) {
 				p.Voice1.String(),
 				p.Voice2.String(),
 				coloredCenter,
+				tc.Mode,
 			)
 		}
 	}
@@ -194,6 +195,7 @@ func main() {
 		noKeysFlag := compCmd.Bool("no-keys", false, "Omit key center annotations")
 		devicesFlag := compCmd.Bool("devices", true, "Include harmonic device annotations")
 		noDevicesFlag := compCmd.Bool("no-devices", false, "Omit harmonic device annotations")
+		modesFlag := compCmd.Bool("modes", false, "Include compact chord-scale mode tags below the guide-tone staff")
 		fullFlag := compCmd.Bool("full", false, "Include Harmonic Overview pages (summary, trajectory, devices, measure table) in PDF")
 		apiKeyFlag := compCmd.String("api-key", "", "Gemini API key for LLM harmonic summary (optional)")
 		modelFlag := compCmd.String("model", "gemini-2.5-flash", "Gemini model for LLM harmonic summary")
@@ -254,6 +256,9 @@ func main() {
 		}
 		if explicitFlags["no-devices"] && *noDevicesFlag {
 			cfg.ShowDevices = false
+		}
+		if explicitFlags["modes"] {
+			cfg.ShowModes = *modesFlag
 		}
 
 		runCompanion(tune, *outFile, *pdfFlag, *barsFlag, cfg, *fullFlag, jazz.TranscribeOptions{APIKey: *apiKeyFlag, Model: *modelFlag})

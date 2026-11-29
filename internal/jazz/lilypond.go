@@ -265,6 +265,7 @@ func DetermineBarsPerLine(tune *Tune, userBars int) int {
 type AnnotationConfig struct {
 	ShowKeys    bool // Tonal center badge at start of contiguous section
 	ShowDevices bool // Berklee-style harmonic devices (ii-V brackets, arrows, etc.)
+	ShowModes   bool // Compact chord-scale / mode tags below the guide-tone staff
 }
 
 // DefaultAnnotationConfig returns the default configuration with harmonic devices enabled and key badges disabled.
@@ -272,6 +273,7 @@ func DefaultAnnotationConfig() AnnotationConfig {
 	return AnnotationConfig{
 		ShowKeys:    false,
 		ShowDevices: true,
+		ShowModes:   false,
 	}
 }
 
@@ -287,8 +289,8 @@ func GenerateLilyPondScoreWithConfig(tune *Tune, userBars int) (string, error) {
 
 // GenerateLilyPondScoreWithAnnotationConfig generates a complete LilyPond score file with configurable line layout and annotations.
 func GenerateLilyPondScoreWithAnnotationConfig(tune *Tune, userBars int, cfg AnnotationConfig) (string, error) {
-	// Run tonal center analysis
-	AnalyzeTonalCenters(tune)
+	// Run tonal center and chord-scale mode analysis
+	AnalyzeChordModes(tune)
 
 	// Ensure voice leading is run
 	var chords []Chord
@@ -384,6 +386,7 @@ func GenerateLilyPondScoreWithAnnotationConfig(tune *Tune, userBars int, cfg Ann
 	var chordBuf bytes.Buffer
 	var upperBuf bytes.Buffer
 	var lowerBuf bytes.Buffer
+	prevModeTag := ""
 
 	for mIdx, m := range tune.Measures {
 		beats := float64(m.TimeBeats)
@@ -480,16 +483,30 @@ func GenerateLilyPondScoreWithAnnotationConfig(tune *Tune, userBars int, cfg Ann
 					colorPrefix = fmt.Sprintf("\\tweak color #%s ", tc.TonalCenterColor)
 				}
 				parts := decomposeDuration(tc.DurationBeats)
+				modeMarkup := ""
+				if cfg.ShowModes && tc.ModeShort != "" {
+					tagKey := tc.TonalCenter + "|" + tc.ModeShort
+					if tagKey != prevModeTag {
+						mColor := tc.TonalCenterColor
+						if mColor == "" {
+							mColor = "(rgb-color 0.25 0.30 0.38)"
+						}
+						modeMarkup = fmt.Sprintf("_\\markup { \\abs-fontsize #7.5 \\sans \\bold \\with-color #%s \"%s\" }", mColor, tc.ModeShort)
+						prevModeTag = tagKey
+					}
+				}
 				for pIdx, d := range parts {
 					tie := ""
 					if pIdx < len(parts)-1 {
 						tie = " ~"
 					}
 					cp := ""
+					mm := ""
 					if pIdx == 0 {
 						cp = colorPrefix
+						mm = modeMarkup
 					}
-					lowerBuf.WriteString(fmt.Sprintf("%s%s%s%s ", cp, lilypondPitch(p), d, tie))
+					lowerBuf.WriteString(fmt.Sprintf("%s%s%s%s%s ", cp, lilypondPitch(p), d, mm, tie))
 				}
 				v2Pos += tc.DurationBeats
 			}

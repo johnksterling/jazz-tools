@@ -24,6 +24,7 @@ export const ChordsTable: React.FC<{ measures: MeasureDTO[] }> = ({ measures }) 
               <th className="py-2.5 px-4">Voice 1 (3/7)</th>
               <th className="py-2.5 px-4">Voice 2 (3/7)</th>
               <th className="py-2.5 px-4">Tonal Center</th>
+              <th className="py-2.5 px-4">Mode / Parent Scale</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 font-mono">
@@ -45,6 +46,18 @@ export const ChordsTable: React.FC<{ measures: MeasureDTO[] }> = ({ measures }) 
                     >
                       {c.tonalCenter}
                     </span>
+                  </td>
+                  <td className="py-2 px-4 text-slate-700 font-sans">
+                    {c.mode ? (
+                      <span>
+                        <span className="font-semibold text-slate-800">{c.mode}</span>
+                        {c.parentScale && (
+                          <span className="text-slate-400 ml-1">({c.parentScale})</span>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
                   </td>
                 </tr>
               ))

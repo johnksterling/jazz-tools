@@ -534,4 +534,12 @@ func TestTonalCenterDetectionSoftly(t *testing.T) {
 	if got := pdfBridge.Measures[15].Chords[0].TonalCenter; got != "C min" {
 		t.Errorf("Real Book Softly Bar 16 (G7b9): expected C min, got %s", got)
 	}
+
+	// Bar 16 of iReal Softly (F#o7) should stay in C min as #iv°7 passing diminished (not phantom G min)
+	if got := tune.Measures[15].Chords[0].TonalCenter; got != "C min" {
+		t.Errorf("iReal Softly Bar 16 (F#o7): expected C min, got %s", got)
+	}
+	if form := tune.FormSummary(); form != "A - B - A" {
+		t.Errorf("iReal Softly FormSummary: expected 'A - B - A', got %q", form)
+	}
 }

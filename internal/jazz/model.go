@@ -1,5 +1,7 @@
 package jazz
 
+import "strings"
+
 // GuideTonePair holds the assigned upper and lower voice pitches for a chord.
 type GuideTonePair struct {
 	Chord  Chord // Associated chord
@@ -50,6 +52,7 @@ type TimedMeasure struct {
 	TimeBeatType int    // e.g. 4
 	KeyFifths    int    // e.g. -3 for Eb
 	KeyMode      string // "major" or "minor"
+	Section      string // e.g. "A", "B", "C", "i", "Coda"
 	Chords       []TimedChord
 	Melody       []MelodyNote
 }
@@ -89,6 +92,23 @@ func (t *Tune) KeyName() string {
 		}
 	}
 	return "C major"
+}
+
+// FormSummary returns the tune's section sequence (e.g. "A - B" or "A - B - Coda").
+func (t *Tune) FormSummary() string {
+	if t == nil {
+		return ""
+	}
+	var secs []string
+	for _, m := range t.Measures {
+		if m.Section != "" {
+			secs = append(secs, m.Section)
+		}
+	}
+	if len(secs) == 0 {
+		return ""
+	}
+	return strings.Join(secs, " - ")
 }
 
 // HasMelody returns true if the tune contains at least one non-rest melody note.

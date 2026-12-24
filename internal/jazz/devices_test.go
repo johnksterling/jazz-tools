@@ -239,3 +239,42 @@ func TestDetectHarmonicDevices_SoftlyBridge(t *testing.T) {
 		t.Errorf("expected V / iv device spanning bars 11-13 (0-indexed 10-12), got devices: %+v", devices)
 	}
 }
+
+func TestDetectHarmonicDevices_TurnaroundAndPassingDim(t *testing.T) {
+	// 1. I - vi - ii - V turnaround in C
+	turnSyms := []string{"Cmaj7", "Am7", "Dm7", "G7", "Cmaj7"}
+	turnTune := &Tune{Title: "Turnaround", Key: "C", TimeSignature: [2]int{4, 4}}
+	for i, sym := range turnSyms {
+		c, _ := ParseChord(sym)
+		turnTune.Measures = append(turnTune.Measures, TimedMeasure{
+			Number: i + 1,
+			Chords: []TimedChord{{Chord: c, MeasureNumber: i + 1, BeatOffset: 0, DurationBeats: 4}},
+		})
+	}
+	turnDevs := DetectHarmonicDevices(turnTune)
+	foundTurn := false
+	for _, d := range turnDevs {
+		if d.Type == DeviceTurnaround && d.Label == "I - vi - ii - V" && d.StartMeasure == 0 && d.EndMeasure == 4 {
+			foundTurn = true
+		}
+	}
+	if !foundTurn {
+		t.Errorf("expected I - vi - ii - V turnaround spanning bars 1-5, got %+v", turnDevs)
+	}
+
+	// 2. #iv°7 passing diminished in Softly, As In A Morning Sunrise (bar 16 F#o7)
+	softly, err := LoadTune("Softly, As In A Morning Sunrise")
+	if err != nil {
+		t.Fatalf("failed to load Softly: %v", err)
+	}
+	softlyDevs := DetectHarmonicDevices(softly)
+	foundDim := false
+	for _, d := range softlyDevs {
+		if d.Type == DevicePassingDim && d.StartMeasure == 15 {
+			foundDim = true
+		}
+	}
+	if !foundDim {
+		t.Errorf("expected #iv°7 passing diminished device at bar 16 of Softly, got %+v", softlyDevs)
+	}
+}

@@ -106,8 +106,8 @@ func TestLilyPond_WithModesEnabled(t *testing.T) {
 		t.Fatalf("GenerateLilyPondFullCompanion failed: %v", err)
 	}
 
-	if !strings.Contains(lyStr, "\"Lyd\"") || !strings.Contains(lyStr, "Mode (Parent Scale)") {
-		t.Errorf("expected LilyPond output with ShowModes=true to contain mode tags and overview column")
+	if !strings.Contains(lyStr, "\"Lyd (Db Major)\"") || !strings.Contains(lyStr, "Mode (Parent Scale)") {
+		t.Errorf("expected LilyPond output with ShowModes=true to contain parent-scale mode tags and overview column")
 	}
 
 	if _, err := exec.LookPath("lilypond"); err == nil {
@@ -119,5 +119,48 @@ func TestLilyPond_WithModesEnabled(t *testing.T) {
 		if err := CompileLilyPondToPDF(lyPath, tmpDir); err != nil {
 			t.Fatalf("LilyPond compile with modes failed: %v", err)
 		}
+	}
+}
+
+func TestRomanNumeralsAndParentScaleGrouping(t *testing.T) {
+	// Dm7 | G7 | Cmaj7 in C Major -> ii-7, V7, IΔ7, and all share C Major parent scale (only 1 parent-scale tag!)
+	dm7, _ := ParseChord("Dm7")
+	g7, _ := ParseChord("G7")
+	cmaj7, _ := ParseChord("Cmaj7")
+	tune := &Tune{
+		Title:         "ii-V-I Roman Test",
+		Key:           "C",
+		TimeSignature: [2]int{4, 4},
+		Measures: []TimedMeasure{
+			{Number: 1, TimeBeats: 4, Chords: []TimedChord{{Chord: dm7, MeasureNumber: 1, BeatOffset: 0, DurationBeats: 4}}},
+			{Number: 2, TimeBeats: 4, Chords: []TimedChord{{Chord: g7, MeasureNumber: 2, BeatOffset: 0, DurationBeats: 4}}},
+			{Number: 3, TimeBeats: 4, Chords: []TimedChord{{Chord: cmaj7, MeasureNumber: 3, BeatOffset: 0, DurationBeats: 4}}},
+		},
+	}
+
+	AnalyzeChordModes(tune)
+	if got := tune.Measures[0].Chords[0].RomanNumeral; got != "ii-7" {
+		t.Errorf("Dm7 RomanNumeral = %q, want ii-7", got)
+	}
+	if got := tune.Measures[1].Chords[0].RomanNumeral; got != "V7" {
+		t.Errorf("G7 RomanNumeral = %q, want V7", got)
+	}
+	if got := tune.Measures[2].Chords[0].RomanNumeral; got != "IΔ7" {
+		t.Errorf("Cmaj7 RomanNumeral = %q, want IΔ7", got)
+	}
+
+	cfg := DefaultAnnotationConfig()
+	cfg.ShowModes = true
+	cfg.ShowRoman = true
+	lyStr, err := GenerateLilyPondScoreWithAnnotationConfig(tune, 0, cfg)
+	if err != nil {
+		t.Fatalf("GenerateLilyPondScoreWithAnnotationConfig failed: %v", err)
+	}
+	// C Major should only be tagged once (on bar 1 Dm7), not repeated on G7 or Cmaj7
+	if count := strings.Count(lyStr, "C Major"); count != 1 {
+		t.Errorf("expected parent scale 'C Major' to be tagged once across diatonic ii-V-I, got %d", count)
+	}
+	if !strings.Contains(lyStr, "V7") || !strings.Contains(lyStr, "IΔ7") {
+		t.Errorf("expected Roman numerals V7 and IΔ7 in LilyPond output")
 	}
 }

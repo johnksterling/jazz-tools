@@ -42,6 +42,7 @@ export const App: React.FC = () => {
   const [batchForceVision, setBatchForceVision] = useState<boolean>(false);
   const [batchStatus, setBatchStatus] = useState<string | null>(null);
   const [showModesOnScore, setShowModesOnScore] = useState<boolean>(false);
+  const [showRomanOnScore, setShowRomanOnScore] = useState<boolean>(false);
 
   // Results & status
   const [loading, setLoading] = useState<boolean>(false);
@@ -173,7 +174,10 @@ export const App: React.FC = () => {
       setLoadingSvg(true);
       (async () => {
         try {
-          const modesQuery = showModesOnScore ? '?modes=1' : '';
+          const svgParams = new URLSearchParams();
+          if (showModesOnScore) svgParams.set('modes', '1');
+          if (showRomanOnScore) svgParams.set('roman', '1');
+          const modesQuery = svgParams.toString() ? `?${svgParams.toString()}` : '';
           let svgRes: Response;
           if (effectiveXml) {
             svgRes = await fetch(`/api/companion/svg${modesQuery}`, {
@@ -344,6 +348,7 @@ export const App: React.FC = () => {
             content: scoreXml,
             full,
             modes: showModesOnScore,
+            roman: showRomanOnScore,
             apiKey: effectiveKey || undefined,
             model: visionModel || undefined,
           }),
@@ -353,6 +358,7 @@ export const App: React.FC = () => {
         formData.append('file', selectedFile);
         if (full) formData.append('full', 'true');
         if (showModesOnScore) formData.append('modes', 'true');
+        if (showRomanOnScore) formData.append('roman', 'true');
         if (effectiveKey) formData.append('apiKey', effectiveKey);
         if (visionModel) formData.append('model', visionModel);
         res = await fetch('/api/companion/pdf', { method: 'POST', body: formData });
@@ -363,6 +369,7 @@ export const App: React.FC = () => {
           standard: activeTab === 'search' ? (selectedStandard?.title || analysis.title) : undefined,
           full,
           modes: showModesOnScore,
+          roman: showRomanOnScore,
           apiKey: effectiveKey || undefined,
           model: visionModel || undefined,
         });
@@ -872,7 +879,11 @@ export const App: React.FC = () => {
                       if (scoreXml) {
                         setLoadingSvg(true);
                         try {
-                          const svgRes = await fetch(`/api/companion/svg${next ? '?modes=1' : ''}`, {
+                          const p = new URLSearchParams();
+                          if (next) p.set('modes', '1');
+                          if (showRomanOnScore) p.set('roman', '1');
+                          const q = p.toString() ? `?${p.toString()}` : '';
+                          const svgRes = await fetch(`/api/companion/svg${q}`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ content: scoreXml }),
@@ -889,6 +900,45 @@ export const App: React.FC = () => {
                     className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                   />
                   Modes on Score
+                </label>
+                <label
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
+                    showRomanOnScore
+                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                  title="Show Roman numeral labels (ii-7, V7, IΔ7) below the guide-tone staff"
+                >
+                  <input
+                    type="checkbox"
+                    checked={showRomanOnScore}
+                    onChange={async (e) => {
+                      const next = e.target.checked;
+                      setShowRomanOnScore(next);
+                      if (scoreXml) {
+                        setLoadingSvg(true);
+                        try {
+                          const p = new URLSearchParams();
+                          if (showModesOnScore) p.set('modes', '1');
+                          if (next) p.set('roman', '1');
+                          const q = p.toString() ? `?${p.toString()}` : '';
+                          const svgRes = await fetch(`/api/companion/svg${q}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ content: scoreXml }),
+                          });
+                          if (svgRes.ok) {
+                            const svgJson = await svgRes.json();
+                            setSvgPages(svgJson.pages || null);
+                          }
+                        } finally {
+                          setLoadingSvg(false);
+                        }
+                      }
+                    }}
+                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  Roman Numerals
                 </label>
                 <button
                   onClick={handleDownloadXml}

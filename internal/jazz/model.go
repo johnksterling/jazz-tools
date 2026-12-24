@@ -23,6 +23,7 @@ type TimedChord struct {
 	Mode                string // e.g. "Dorian (♮6)", "Lydian (#4)", "Phrygian Dom."
 	ModeShort           string // e.g. "Dor", "Lyd", "HM5", "Alt", "Lyd♭7"
 	ParentScale         string // e.g. "F Major", "C Harm. Min.", "Ab Mel. Min."
+	RomanNumeral        string // e.g. "ii-7", "V7", "IΔ7", "iiø7"
 }
 
 // MelodyNote represents a melody note or rest in a lead sheet measure.

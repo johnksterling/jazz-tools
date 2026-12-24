@@ -20,6 +20,7 @@ export const ChordsTable: React.FC<{ measures: MeasureDTO[] }> = ({ measures }) 
               <th className="py-2.5 px-4">Bar</th>
               <th className="py-2.5 px-4">Beat</th>
               <th className="py-2.5 px-4">Chord</th>
+              <th className="py-2.5 px-4">Roman</th>
               <th className="py-2.5 px-4">Hold</th>
               <th className="py-2.5 px-4">Voice 1 (3/7)</th>
               <th className="py-2.5 px-4">Voice 2 (3/7)</th>
@@ -47,6 +48,7 @@ export const ChordsTable: React.FC<{ measures: MeasureDTO[] }> = ({ measures }) 
                   </td>
                   <td className="py-2 px-4 text-slate-500">{(c.beatOffset + 1).toFixed(1)}</td>
                   <td className="py-2 px-4 font-bold text-slate-900">{c.symbol}</td>
+                  <td className="py-2 px-4 font-semibold text-indigo-700">{c.romanNumeral || '—'}</td>
                   <td className="py-2 px-4 text-slate-600">{c.durationBeats.toFixed(1)} b</td>
                   <td className="py-2 px-4 text-blue-600 font-semibold">{c.voice1}</td>
                   <td className="py-2 px-4 text-indigo-600 font-semibold">{c.voice2}</td>

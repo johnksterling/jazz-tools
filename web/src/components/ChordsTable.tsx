@@ -1,7 +1,11 @@
 import React from 'react';
 import { MeasureDTO } from '../types';
 
-export const ChordsTable: React.FC<{ measures: MeasureDTO[] }> = ({ measures }) => {
+export const ChordsTable: React.FC<{
+  measures: MeasureDTO[];
+  activeBar?: number | null;
+  activeChordIdx?: number | null;
+}> = ({ measures, activeBar, activeChordIdx }) => {
   if (!measures || measures.length === 0) return null;
 
   const hasAnyChords = measures.some((m) => m.chords && m.chords.length > 0);
@@ -30,8 +34,15 @@ export const ChordsTable: React.FC<{ measures: MeasureDTO[] }> = ({ measures }) 
           </thead>
           <tbody className="divide-y divide-slate-100 font-mono">
             {measures.flatMap((m) =>
-              (m.chords || []).map((c, cIdx) => (
-                <tr key={`${m.number}-${cIdx}`} className="hover:bg-slate-50/80 transition-colors">
+              (m.chords || []).map((c, cIdx) => {
+                const isActive = activeBar === m.number && activeChordIdx === cIdx;
+                return (
+                <tr
+                  key={`${m.number}-${cIdx}`}
+                  className={`transition-colors ${
+                    isActive ? 'bg-blue-50 ring-1 ring-inset ring-blue-300' : 'hover:bg-slate-50/80'
+                  }`}
+                >
                   <td className="py-2 px-4 font-semibold text-slate-700">
                     {cIdx === 0 ? (
                       <span className="inline-flex items-center gap-1.5">
@@ -73,7 +84,8 @@ export const ChordsTable: React.FC<{ measures: MeasureDTO[] }> = ({ measures }) 
                     )}
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>

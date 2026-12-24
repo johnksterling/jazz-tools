@@ -263,10 +263,11 @@ func DetermineBarsPerLine(tune *Tune, userBars int) int {
 
 // AnnotationConfig controls which companion sheet annotations are rendered.
 type AnnotationConfig struct {
-	ShowKeys    bool // Tonal center badge at start of contiguous section
-	ShowDevices bool // Berklee-style harmonic devices (ii-V brackets, arrows, etc.)
-	ShowModes   bool // Compact parent-scale / mode tags below the guide-tone staff
-	ShowRoman   bool // Roman numeral functional analysis below the guide-tone staff
+	ShowKeys          bool // Tonal center badge at start of contiguous section
+	ShowDevices       bool // Berklee-style harmonic devices (ii-V brackets, arrows, etc.)
+	ShowModes         bool // Compact parent-scale / mode tags below the guide-tone staff
+	ShowRoman         bool // Roman numeral functional analysis below the guide-tone staff
+	ShowMelodyDegrees bool // Interval degree labels (9, #11, 13, etc.) above melody notes
 }
 
 // DefaultAnnotationConfig returns the default configuration with harmonic devices enabled and key badges disabled.
@@ -547,7 +548,7 @@ func GenerateLilyPondScoreWithAnnotationConfig(tune *Tune, userBars int, cfg Ann
 
 	if hasMelody {
 		buf.WriteString("melodyVoice = {\n")
-		buf.WriteString(generateMelodyTrack(tune, barsPerLine))
+		buf.WriteString(generateMelodyTrack(tune, barsPerLine, cfg.ShowMelodyDegrees))
 		buf.WriteString("  \\bar \"|.\"\n")
 		buf.WriteString("}\n\n")
 	}
@@ -675,7 +676,7 @@ func writeLilyPondRests(buf *bytes.Buffer, rem float64) {
 }
 
 // generateMelodyTrack generates LilyPond notes for the primary lead sheet melody.
-func generateMelodyTrack(tune *Tune, barsPerLine int) string {
+func generateMelodyTrack(tune *Tune, barsPerLine int, showDegrees bool) string {
 	var buf bytes.Buffer
 	for mIdx, m := range tune.Measures {
 		beats := float64(m.TimeBeats)
@@ -699,6 +700,7 @@ func generateMelodyTrack(tune *Tune, barsPerLine int) string {
 			isRest     bool
 			pitches    []Pitch
 			tie        string
+			degree     string
 		}
 
 		var groups []noteGroup
@@ -734,6 +736,7 @@ func generateMelodyTrack(tune *Tune, barsPerLine int) string {
 						isRest:     false,
 						pitches:    []Pitch{p},
 						tie:        mn.Tie,
+						degree:     mn.ChordDegree,
 					})
 				}
 			}
@@ -775,7 +778,11 @@ func generateMelodyTrack(tune *Tune, barsPerLine int) string {
 					if pIdx < len(parts)-1 || grp.tie == "start" {
 						tie = " ~"
 					}
-					buf.WriteString(fmt.Sprintf("%s%s%s ", lilypondPitch(grp.pitches[0]), d, tie))
+					degMarkup := ""
+					if showDegrees && pIdx == 0 && grp.degree != "" && grp.tie != "stop" {
+						degMarkup = fmt.Sprintf("^\\markup { \\abs-fontsize #6.5 \\sans \\with-color #(rgb-color 0.35 0.40 0.50) \"%s\" }", escapeLilyPondString(grp.degree))
+					}
+					buf.WriteString(fmt.Sprintf("%s%s%s%s ", lilypondPitch(grp.pitches[0]), d, degMarkup, tie))
 					consumedSixteenths += durationToSixteenths(d)
 				}
 			} else {

@@ -197,6 +197,8 @@ func main() {
 		noDevicesFlag := compCmd.Bool("no-devices", false, "Omit harmonic device annotations")
 		modesFlag := compCmd.Bool("modes", false, "Include compact parent-scale mode tags below the guide-tone staff")
 		romanFlag := compCmd.Bool("roman", false, "Include Roman numeral functional labels below the guide-tone staff")
+		melodyDegFlag := compCmd.Bool("melody-degrees", false, "Include chord-degree labels (9, #11, 13) above melody notes")
+		transposeFlag := compCmd.String("transpose", "concert", "Transpose key/instrument (concert, bb, eb, or semitones e.g. +2)")
 		fullFlag := compCmd.Bool("full", false, "Include Harmonic Overview pages (summary, trajectory, devices, measure table) in PDF")
 		apiKeyFlag := compCmd.String("api-key", "", "Gemini API key for LLM harmonic summary (optional)")
 		modelFlag := compCmd.String("model", "gemini-2.5-flash", "Gemini model for LLM harmonic summary")
@@ -214,6 +216,9 @@ func main() {
 		if err != nil {
 			fmt.Printf("Error loading tune: %v\n", err)
 			os.Exit(1)
+		}
+		if semi := jazz.ParseTransposeParam(*transposeFlag); semi != 0 {
+			jazz.TransposeTune(tune, semi)
 		}
 
 		cfg := jazz.DefaultAnnotationConfig()
@@ -263,6 +268,9 @@ func main() {
 		}
 		if explicitFlags["roman"] {
 			cfg.ShowRoman = *romanFlag
+		}
+		if explicitFlags["melody-degrees"] {
+			cfg.ShowMelodyDegrees = *melodyDegFlag
 		}
 
 		runCompanion(tune, *outFile, *pdfFlag, *barsFlag, cfg, *fullFlag, jazz.TranscribeOptions{APIKey: *apiKeyFlag, Model: *modelFlag})

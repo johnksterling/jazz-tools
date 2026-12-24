@@ -43,6 +43,9 @@ export const App: React.FC = () => {
   const [batchStatus, setBatchStatus] = useState<string | null>(null);
   const [showModesOnScore, setShowModesOnScore] = useState<boolean>(false);
   const [showRomanOnScore, setShowRomanOnScore] = useState<boolean>(false);
+  const [showMelodyDegrees, setShowMelodyDegrees] = useState<boolean>(false);
+  const [transposeSemitones, setTransposeSemitones] = useState<string>('0');
+  const [lastPayload, setLastPayload] = useState<{ sample?: string; content?: string; file?: File; standard?: string }>({ standard: 'Autumn Leaves' });
 
   // Results & status
   const [loading, setLoading] = useState<boolean>(false);
@@ -103,7 +106,9 @@ export const App: React.FC = () => {
     );
   };
 
-  const triggerAnalyze = async (payload: { sample?: string; content?: string; file?: File; standard?: string }) => {
+  const triggerAnalyze = async (payload: { sample?: string; content?: string; file?: File; standard?: string }, transposeOverride?: string) => {
+    setLastPayload(payload);
+    const activeTranspose = transposeOverride !== undefined ? transposeOverride : transposeSemitones;
     setLoading(true);
     setError(null);
     setSvgPages(null);
@@ -117,6 +122,7 @@ export const App: React.FC = () => {
         formData.append('file', payload.file);
         if (apiKey) formData.append('apiKey', apiKey);
         if (visionModel) formData.append('model', visionModel);
+        if (activeTranspose !== '0') formData.append('transpose', activeTranspose);
 
         const isVisual = isVisualFile(payload.file);
         const endpoint = isVisual ? '/api/transcribe' : '/api/analyze';
@@ -129,6 +135,7 @@ export const App: React.FC = () => {
         if (!isVisual) {
           const compForm = new FormData();
           compForm.append('file', payload.file);
+          if (activeTranspose !== '0') compForm.append('transpose', activeTranspose);
           companionRes = await fetch('/api/companion/xml', {
             method: 'POST',
             body: compForm,
@@ -139,6 +146,7 @@ export const App: React.FC = () => {
           sample: payload.sample,
           content: payload.content,
           standard: payload.standard,
+          transpose: activeTranspose !== '0' ? activeTranspose : undefined,
         });
 
         analyzeRes = await fetch('/api/analyze', {
@@ -177,6 +185,8 @@ export const App: React.FC = () => {
           const svgParams = new URLSearchParams();
           if (showModesOnScore) svgParams.set('modes', '1');
           if (showRomanOnScore) svgParams.set('roman', '1');
+          if (showMelodyDegrees) svgParams.set('melodyDegrees', '1');
+          if (activeTranspose !== '0') svgParams.set('transpose', activeTranspose);
           const modesQuery = svgParams.toString() ? `?${svgParams.toString()}` : '';
           let svgRes: Response;
           if (effectiveXml) {
@@ -349,6 +359,7 @@ export const App: React.FC = () => {
             full,
             modes: showModesOnScore,
             roman: showRomanOnScore,
+            melodyDegrees: showMelodyDegrees,
             apiKey: effectiveKey || undefined,
             model: visionModel || undefined,
           }),
@@ -359,6 +370,8 @@ export const App: React.FC = () => {
         if (full) formData.append('full', 'true');
         if (showModesOnScore) formData.append('modes', 'true');
         if (showRomanOnScore) formData.append('roman', 'true');
+        if (showMelodyDegrees) formData.append('melodyDegrees', 'true');
+        if (transposeSemitones !== '0') formData.append('transpose', transposeSemitones);
         if (effectiveKey) formData.append('apiKey', effectiveKey);
         if (visionModel) formData.append('model', visionModel);
         res = await fetch('/api/companion/pdf', { method: 'POST', body: formData });
@@ -370,6 +383,8 @@ export const App: React.FC = () => {
           full,
           modes: showModesOnScore,
           roman: showRomanOnScore,
+          melodyDegrees: showMelodyDegrees,
+          transpose: transposeSemitones !== '0' ? transposeSemitones : undefined,
           apiKey: effectiveKey || undefined,
           model: visionModel || undefined,
         });
@@ -862,6 +877,29 @@ export const App: React.FC = () => {
 
               {/* Download / Export Buttons */}
               <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  value={transposeSemitones}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setTransposeSemitones(next);
+                    triggerAnalyze(lastPayload, next);
+                  }}
+                  title="Transpose instrument / key"
+                  className="px-2.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+                >
+                  <option value="0">Concert (C)</option>
+                  <option value="2">B♭ Horn (+2)</option>
+                  <option value="9">E♭ Horn (+9)</option>
+                  <option value="1">+1 st</option>
+                  <option value="3">+3 st</option>
+                  <option value="4">+4 st</option>
+                  <option value="5">+5 st</option>
+                  <option value="6">+6 st</option>
+                  <option value="7">+7 st</option>
+                  <option value="8">+8 st</option>
+                  <option value="10">+10 st</option>
+                  <option value="11">+11 st</option>
+                </select>
                 <label
                   className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
                     showModesOnScore
@@ -921,6 +959,7 @@ export const App: React.FC = () => {
                           const p = new URLSearchParams();
                           if (showModesOnScore) p.set('modes', '1');
                           if (next) p.set('roman', '1');
+                          if (showMelodyDegrees) p.set('melodyDegrees', '1');
                           const q = p.toString() ? `?${p.toString()}` : '';
                           const svgRes = await fetch(`/api/companion/svg${q}`, {
                             method: 'POST',
@@ -940,6 +979,48 @@ export const App: React.FC = () => {
                   />
                   Roman Numerals
                 </label>
+                {analysis.hasMelody && (
+                  <label
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
+                      showMelodyDegrees
+                        ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                    title="Show chord-degree labels (9, #11, 13) above melody notes"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={showMelodyDegrees}
+                      onChange={async (e) => {
+                        const next = e.target.checked;
+                        setShowMelodyDegrees(next);
+                        if (scoreXml) {
+                          setLoadingSvg(true);
+                          try {
+                            const p = new URLSearchParams();
+                            if (showModesOnScore) p.set('modes', '1');
+                            if (showRomanOnScore) p.set('roman', '1');
+                            if (next) p.set('melodyDegrees', '1');
+                            const q = p.toString() ? `?${p.toString()}` : '';
+                            const svgRes = await fetch(`/api/companion/svg${q}`, {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ content: scoreXml }),
+                            });
+                            if (svgRes.ok) {
+                              const svgJson = await svgRes.json();
+                              setSvgPages(svgJson.pages || null);
+                            }
+                          } finally {
+                            setLoadingSvg(false);
+                          }
+                        }
+                      }}
+                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    Melody Degrees
+                  </label>
+                )}
                 <button
                   onClick={handleDownloadXml}
                   disabled={!scoreXml}

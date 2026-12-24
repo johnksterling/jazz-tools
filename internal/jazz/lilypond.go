@@ -265,7 +265,8 @@ func DetermineBarsPerLine(tune *Tune, userBars int) int {
 type AnnotationConfig struct {
 	ShowKeys    bool // Tonal center badge at start of contiguous section
 	ShowDevices bool // Berklee-style harmonic devices (ii-V brackets, arrows, etc.)
-	ShowModes   bool // Compact chord-scale / mode tags below the guide-tone staff
+	ShowModes   bool // Compact parent-scale / mode tags below the guide-tone staff
+	ShowRoman   bool // Roman numeral functional analysis below the guide-tone staff
 }
 
 // DefaultAnnotationConfig returns the default configuration with harmonic devices enabled and key badges disabled.
@@ -386,7 +387,7 @@ func GenerateLilyPondScoreWithAnnotationConfig(tune *Tune, userBars int, cfg Ann
 	var chordBuf bytes.Buffer
 	var upperBuf bytes.Buffer
 	var lowerBuf bytes.Buffer
-	prevModeTag := ""
+	prevParentScale := ""
 
 	for mIdx, m := range tune.Measures {
 		beats := float64(m.TimeBeats)
@@ -486,17 +487,27 @@ func GenerateLilyPondScoreWithAnnotationConfig(tune *Tune, userBars int, cfg Ann
 					colorPrefix = fmt.Sprintf("\\tweak color #%s ", tc.TonalCenterColor)
 				}
 				parts := decomposeDuration(tc.DurationBeats)
-				modeMarkup := ""
-				if cfg.ShowModes && tc.ModeShort != "" {
-					tagKey := tc.TonalCenter + "|" + tc.ModeShort
-					if tagKey != prevModeTag {
-						mColor := tc.TonalCenterColor
-						if mColor == "" {
-							mColor = "(rgb-color 0.25 0.30 0.38)"
-						}
-						modeMarkup = fmt.Sprintf("_\\markup { \\abs-fontsize #7.5 \\sans \\bold \\with-color #%s \"%s\" }", mColor, tc.ModeShort)
-						prevModeTag = tagKey
+				belowMarkup := ""
+				var belowLabels []string
+				mColor := tc.TonalCenterColor
+				if mColor == "" {
+					mColor = "(rgb-color 0.25 0.30 0.38)"
+				}
+				if cfg.ShowRoman && tc.RomanNumeral != "" {
+					belowLabels = append(belowLabels, tc.RomanNumeral)
+				}
+				if cfg.ShowModes && tc.ParentScale != "" && tc.ParentScale != prevParentScale {
+					label := tc.ModeShort
+					if tc.ParentScale != "" {
+						label = fmt.Sprintf("%s (%s)", tc.ModeShort, tc.ParentScale)
 					}
+					belowLabels = append(belowLabels, label)
+					prevParentScale = tc.ParentScale
+				} else if cfg.ShowModes && tc.ParentScale != "" {
+					prevParentScale = tc.ParentScale
+				}
+				if len(belowLabels) > 0 {
+					belowMarkup = fmt.Sprintf("_\\markup { \\abs-fontsize #7.2 \\sans \\bold \\with-color #%s \"%s\" }", mColor, escapeLilyPondString(strings.Join(belowLabels, " · ")))
 				}
 				for pIdx, d := range parts {
 					tie := ""
@@ -507,7 +518,7 @@ func GenerateLilyPondScoreWithAnnotationConfig(tune *Tune, userBars int, cfg Ann
 					mm := ""
 					if pIdx == 0 {
 						cp = colorPrefix
-						mm = modeMarkup
+						mm = belowMarkup
 					}
 					lowerBuf.WriteString(fmt.Sprintf("%s%s%s%s%s ", cp, lilypondPitch(p), d, mm, tie))
 				}

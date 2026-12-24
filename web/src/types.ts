@@ -44,6 +44,7 @@ export interface ChordDTO {
   mode?: string;
   modeShort?: string;
   parentScale?: string;
+  romanNumeral?: string;
 }
 
 export interface MeasureDTO {

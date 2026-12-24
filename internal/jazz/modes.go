@@ -21,8 +21,114 @@ func AnalyzeChordModes(tune *Tune) {
 			tc.Mode = mode
 			tc.ModeShort = short
 			tc.ParentScale = parent
+			tc.RomanNumeral = inferRomanNumeral(*tc)
 		}
 	}
+}
+
+func inferRomanNumeral(tc TimedChord) string {
+	c := tc.Chord
+	root := c.Root.Name()
+	tcName := strings.TrimSpace(tc.TonalCenter)
+	tcRoot := root
+	tcMode := "major"
+	if tcName != "" {
+		parts := strings.Fields(tcName)
+		tcRoot = parts[0]
+		if len(parts) > 1 && (strings.EqualFold(parts[1], "min") || strings.EqualFold(parts[1], "minor")) {
+			tcMode = "minor"
+		}
+	}
+
+	d := semitoneDistance(tcRoot, root)
+	var deg string
+	if tcMode == "minor" {
+		switch d {
+		case 0:
+			deg = "i"
+		case 1:
+			deg = "bII"
+		case 2:
+			deg = "ii"
+		case 3:
+			deg = "bIII"
+		case 4:
+			deg = "III"
+		case 5:
+			deg = "iv"
+		case 6:
+			deg = "#iv"
+		case 7:
+			deg = "v"
+		case 8:
+			deg = "bVI"
+		case 9:
+			deg = "vi"
+		case 10:
+			deg = "bVII"
+		case 11:
+			deg = "vii"
+		}
+	} else {
+		switch d {
+		case 0:
+			deg = "I"
+		case 1:
+			deg = "bII"
+		case 2:
+			deg = "ii"
+		case 3:
+			deg = "bIII"
+		case 4:
+			deg = "iii"
+		case 5:
+			deg = "IV"
+		case 6:
+			deg = "#iv"
+		case 7:
+			deg = "V"
+		case 8:
+			deg = "bVI"
+		case 9:
+			deg = "vi"
+		case 10:
+			deg = "bVII"
+		case 11:
+			deg = "vii"
+		}
+	}
+
+	switch c.Quality {
+	case QualityMajor7:
+		return upperRoman(deg) + "Δ7"
+	case QualityMajor6:
+		return upperRoman(deg) + "6"
+	case QualityMajorTriad:
+		return upperRoman(deg)
+	case QualityDominant7:
+		return upperRoman(deg) + "7"
+	case QualityMinor7:
+		return strings.ToLower(deg) + "-7"
+	case QualityMinor6:
+		return strings.ToLower(deg) + "-6"
+	case QualityMinorMajor7:
+		return strings.ToLower(deg) + "-Δ7"
+	case QualityMinorTriad:
+		return strings.ToLower(deg) + "-"
+	case QualityHalfDiminished:
+		return strings.ToLower(deg) + "ø7"
+	case QualityDiminished7:
+		return strings.ToLower(deg) + "°7"
+	default:
+		return deg
+	}
+}
+
+func upperRoman(deg string) string {
+	if strings.HasPrefix(deg, "b") || strings.HasPrefix(deg, "#") {
+		return deg[:1] + strings.ToUpper(deg[1:])
+	}
+	return strings.ToUpper(deg)
 }
 
 func inferChordMode(tc TimedChord, melody []MelodyNote) (string, string, string) {

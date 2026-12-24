@@ -434,6 +434,9 @@ func GenerateLilyPondScoreWithAnnotationConfig(tune *Tune, userBars int, cfg Ann
 			// Voice 1
 			v1Pos := 0.0
 			upperBuf.WriteString("  ")
+			if m.Section != "" {
+				upperBuf.WriteString(fmt.Sprintf("\\mark \\markup { \\box \\bold \"%s\" } ", m.Section))
+			}
 			for _, tc := range m.Chords {
 				if tc.BeatOffset > v1Pos+0.05 {
 					writeLilyPondRests(&upperBuf, tc.BeatOffset-v1Pos)

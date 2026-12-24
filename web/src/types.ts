@@ -48,6 +48,7 @@ export interface ChordDTO {
 
 export interface MeasureDTO {
   number: number;
+  section?: string;
   chords?: ChordDTO[];
   melody?: MelodyNoteDTO[];
 }
@@ -69,6 +70,7 @@ export interface AnalyzeResponse {
   title: string;
   composer: string;
   key: string;
+  form?: string;
   timeSignature: [number, number];
   measureCount: number;
   harmonicJourney: string;

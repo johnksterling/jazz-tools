@@ -836,6 +836,11 @@ export const App: React.FC = () => {
                   <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold">
                     {analysis.measureCount} Measures
                   </span>
+                  {analysis.form && (
+                    <span className="px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold">
+                      Form: {analysis.form}
+                    </span>
+                  )}
                   {analysis.hasMelody ? (
                     <span className="px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 text-xs font-semibold flex items-center gap-1 border border-emerald-200 shadow-xs">
                       🎵 Full Melody Included ({analysis.melodyNotesCount} notes)

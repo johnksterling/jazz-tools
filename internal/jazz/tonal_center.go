@@ -657,6 +657,33 @@ func AnalyzeTonalCenters(tune *Tune) {
 				} else {
 					newCenter = activeCenter
 				}
+			} else if strings.Contains(strings.ToLower(tc.Chord.Symbol), "#11") {
+				// Non-resolving Lydian Dominant / subV7#11 resolving chromatically down (e.g. Eb7#11 -> D7b9 in Invitation)
+				resolveIdx := i + 1
+				for resolveIdx < len(timedChords) &&
+					timedChords[resolveIdx].Chord.Root.Name() == tc.Chord.Root.Name() &&
+					timedChords[resolveIdx].Chord.Quality == QualityDominant7 {
+					resolveIdx++
+				}
+				if resolveIdx < len(timedChords) {
+					rRoot := timedChords[resolveIdx].Chord.Root.Name()
+					if semitoneDistance(rRoot, tc.Chord.Root.Name()) == 1 {
+						isNeighborOrModalInterchange = true
+						newCenter = activeCenter
+					}
+				}
+			}
+		}
+
+		// Check F: Passing Diminished 7th chords (#iv°7 / vii°7) stay in the home or active key
+		if !isNeighborOrModalInterchange && tc.Chord.Quality == QualityDiminished7 {
+			dHome := semitoneDistance(homeRoot, tc.Chord.Root.Name())
+			if dHome == 6 {
+				isNeighborOrModalInterchange = true
+				newCenter = homeKeyName
+			} else if nextTc != nil && semitoneDistance(tc.Chord.Root.Name(), nextTc.Chord.Root.Name()) == 1 {
+				isNeighborOrModalInterchange = true
+				newCenter = activeCenter
 			}
 		}
 

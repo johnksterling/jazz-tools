@@ -69,9 +69,10 @@ type MelodyNoteDTO struct {
 
 // MeasureDTO represents a measure containing chord events and optional melody notes.
 type MeasureDTO struct {
-	Number int             `json:"number"`
-	Chords []ChordDTO      `json:"chords"`
-	Melody []MelodyNoteDTO `json:"melody,omitempty"`
+	Number  int             `json:"number"`
+	Section string          `json:"section,omitempty"`
+	Chords  []ChordDTO      `json:"chords"`
+	Melody  []MelodyNoteDTO `json:"melody,omitempty"`
 }
 
 // AnalyzeResponse contains comprehensive harmonic analysis of a tune.
@@ -79,6 +80,7 @@ type AnalyzeResponse struct {
 	Title            string                `json:"title"`
 	Composer         string                `json:"composer"`
 	Key              string                `json:"key"`
+	Form             string                `json:"form,omitempty"`
 	TimeSignature    [2]int                `json:"timeSignature"`
 	MeasureCount     int                   `json:"measureCount"`
 	HarmonicJourney  string                `json:"harmonicJourney"`
@@ -272,8 +274,9 @@ func buildAnalyzeResponse(tune *jazz.Tune) AnalyzeResponse {
 
 	for _, m := range tune.Measures {
 		mDTO := MeasureDTO{
-			Number: m.Number,
-			Chords: make([]ChordDTO, 0, len(m.Chords)),
+			Number:  m.Number,
+			Section: m.Section,
+			Chords:  make([]ChordDTO, 0, len(m.Chords)),
 		}
 		for _, tc := range m.Chords {
 			var p jazz.GuideTonePair
@@ -317,6 +320,7 @@ func buildAnalyzeResponse(tune *jazz.Tune) AnalyzeResponse {
 		Title:            tune.Title,
 		Composer:         tune.Composer,
 		Key:              tune.Key,
+		Form:             tune.FormSummary(),
 		TimeSignature:    tune.TimeSignature,
 		MeasureCount:     len(tune.Measures),
 		HarmonicJourney:  journeyStr,

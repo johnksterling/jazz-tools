@@ -17,6 +17,7 @@ const (
 	DeviceChromaticNeighbor DeviceType = "Chromatic Neighbor"
 	DeviceModalInterchange  DeviceType = "Modal Interchange"
 	DeviceBackdoorDominant  DeviceType = "Backdoor Resolution"
+	DevicePassingDim        DeviceType = "Passing Diminished"
 )
 
 // HarmonicDevice describes an identified harmonic device spanning one or more chords.
@@ -93,12 +94,56 @@ func DetectHarmonicDevices(tune *Tune) []HarmonicDevice {
 	i := 0
 	for i < len(chords) {
 		c1 := chords[i]
-		var c2, c3 *FlatChord
+		var c2, c3, c4 *FlatChord
 		if i+1 < len(chords) {
 			c2 = &chords[i+1]
 		}
 		if i+2 < len(chords) {
 			c3 = &chords[i+2]
+		}
+		if i+3 < len(chords) {
+			c4 = &chords[i+3]
+		}
+
+		// ---------------------------------------------------------
+		// 0. Check 4-chord Turnaround (I/iii - vi - ii - V) in home major key
+		// ---------------------------------------------------------
+		if c2 != nil && c3 != nil && c4 != nil && homeMode == "major" {
+			d1 := semitoneDistance(homeRoot, c1.Chord.Root.Name())
+			d2 := semitoneDistance(homeRoot, c2.Chord.Root.Name())
+			d3 := semitoneDistance(homeRoot, c3.Chord.Root.Name())
+			d4 := semitoneDistance(homeRoot, c4.Chord.Root.Name())
+			isTurnaroundStart := (d1 == 0 && (c1.Chord.Quality == QualityMajor7 || c1.Chord.Quality == QualityMajor6 || c1.Chord.Quality == QualityMajorTriad)) ||
+				(d1 == 4 && c1.Chord.Quality == QualityMinor7)
+			if isTurnaroundStart && d2 == 9 && d3 == 2 && d4 == 7 && c4.Chord.Quality == QualityDominant7 {
+				label := "I - vi - ii - V"
+				if d1 == 4 {
+					label = "iii - vi - ii - V"
+				}
+				tcInfo := GetTuneTonalCenterInfo(tune, homeKeyName)
+				endMeasure := c4.MeasureIndex
+				endBeat := c4.BeatOffset + c4.DurationBeats
+				resolves := false
+				if i+4 < len(chords) && chords[i+4].Chord.Root.Name() == homeRoot {
+					resolves = true
+					endMeasure = chords[i+4].MeasureIndex
+					endBeat = chords[i+4].BeatOffset
+				}
+				devices = append(devices, HarmonicDevice{
+					Type:          DeviceTurnaround,
+					Label:         label,
+					StartMeasure:  c1.MeasureIndex,
+					StartBeat:     c1.BeatOffset,
+					EndMeasure:    endMeasure,
+					EndBeat:       endBeat,
+					Resolves:      resolves,
+					TargetKey:     homeKeyName,
+					LilyPondColor: tcInfo.LilyPondColor,
+					IsDashed:      false,
+				})
+				i += 4
+				continue
+			}
 		}
 
 		// ---------------------------------------------------------
@@ -551,6 +596,58 @@ func DetectHarmonicDevices(tune *Tune) []HarmonicDevice {
 					IsDashed:      true,
 				})
 
+				i++
+				continue
+			}
+		}
+
+		// ---------------------------------------------------------
+		// 9. Check Passing Diminished 7th (#iv°7 / vii°7)
+		// ---------------------------------------------------------
+		if c1.Chord.Quality == QualityDiminished7 {
+			dHome := semitoneDistance(homeRoot, c1.Chord.Root.Name())
+			if dHome == 6 {
+				tcInfo := GetTuneTonalCenterInfo(tune, homeKeyName)
+				endMeas := c1.MeasureIndex
+				endBeat := c1.BeatOffset + c1.DurationBeats
+				resolves := false
+				if c2 != nil {
+					resolves = true
+					endMeas = c2.MeasureIndex
+					endBeat = c2.BeatOffset
+				}
+				devices = append(devices, HarmonicDevice{
+					Type:          DevicePassingDim,
+					Label:         "#iv°7 (vii°7 / V)",
+					StartMeasure:  c1.MeasureIndex,
+					StartBeat:     c1.BeatOffset,
+					EndMeasure:    endMeas,
+					EndBeat:       endBeat,
+					Resolves:      resolves,
+					TargetKey:     homeKeyName,
+					LilyPondColor: tcInfo.LilyPondColor,
+					IsDashed:      true,
+				})
+				i++
+				continue
+			} else if c2 != nil && semitoneDistance(c1.Chord.Root.Name(), c2.Chord.Root.Name()) == 1 {
+				targetKey := c2.TonalCenter
+				if targetKey == "" {
+					targetKey = homeKeyName
+				}
+				tcInfo := GetTuneTonalCenterInfo(tune, targetKey)
+				devices = append(devices, HarmonicDevice{
+					Type:          DevicePassingDim,
+					Label:         "vii°7 (passing dim)",
+					StartMeasure:  c1.MeasureIndex,
+					StartBeat:     c1.BeatOffset,
+					EndMeasure:    c2.MeasureIndex,
+					EndBeat:       c2.BeatOffset,
+					Resolves:      true,
+					TargetKey:     targetKey,
+					LilyPondColor: tcInfo.LilyPondColor,
+					IsDashed:      true,
+				})
 				i++
 				continue
 			}

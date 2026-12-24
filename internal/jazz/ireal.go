@@ -84,8 +84,9 @@ func ParseIRealTune(musicStr, title, composer, style, key string) (*Tune, error)
 	s = regexp.MustCompile(`\(.*?\)`).ReplaceAllString(s, "")
 	// Remove endings like N1, N2, N3, N0
 	s = regexp.MustCompile(`N\d`).ReplaceAllString(s, "")
-	// Remove rehearsal marks and section markers like *A, *B, *C, *D, *
-	s = regexp.MustCompile(`\*+[A-Za-z]?`).ReplaceAllString(s, "")
+	// Preserve rehearsal marks and section markers (*A, *B, *C, *i, *v) before cleaning
+	s = regexp.MustCompile(`\*+([A-Za-z])`).ReplaceAllString(s, " §${1}§ ")
+	s = regexp.MustCompile(`\*+`).ReplaceAllString(s, "")
 	// Remove coda, segno, fermata markers: Q, S, f
 	s = regexp.MustCompile(`[QSf]`).ReplaceAllString(s, "")
 	// Extract time signature if present, e.g. T44 -> 4/4, T34 -> 3/4
@@ -103,9 +104,15 @@ func ParseIRealTune(musicStr, title, composer, style, key string) (*Tune, error)
 	mNumber := 1
 
 	fifths, mode := KeyToFifths(key)
+	secTokenRe := regexp.MustCompile(`§([A-Za-z]+)§`)
+	pendingSection := ""
 
 	for _, raw := range rawMeasures {
 		trimmed := strings.TrimSpace(raw)
+		if matches := secTokenRe.FindAllStringSubmatch(trimmed, -1); len(matches) > 0 {
+			pendingSection = matches[len(matches)-1][1]
+			trimmed = strings.TrimSpace(secTokenRe.ReplaceAllString(trimmed, ""))
+		}
 		if trimmed == "" {
 			continue
 		}
@@ -119,7 +126,9 @@ func ParseIRealTune(musicStr, title, composer, style, key string) (*Tune, error)
 			TimeBeatType: beatType,
 			KeyFifths:    fifths,
 			KeyMode:      mode,
+			Section:      pendingSection,
 		}
+		pendingSection = ""
 
 		if trimmed == "x" || trimmed == "cl" {
 			// Repeat previous measure

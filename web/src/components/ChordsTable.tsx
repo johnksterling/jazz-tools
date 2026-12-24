@@ -32,7 +32,18 @@ export const ChordsTable: React.FC<{ measures: MeasureDTO[] }> = ({ measures }) 
               (m.chords || []).map((c, cIdx) => (
                 <tr key={`${m.number}-${cIdx}`} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-2 px-4 font-semibold text-slate-700">
-                    {cIdx === 0 ? m.number : ''}
+                    {cIdx === 0 ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        {m.section && (
+                          <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-bold">
+                            {m.section}
+                          </span>
+                        )}
+                        {m.number}
+                      </span>
+                    ) : (
+                      ''
+                    )}
                   </td>
                   <td className="py-2 px-4 text-slate-500">{(c.beatOffset + 1).toFixed(1)}</td>
                   <td className="py-2 px-4 font-bold text-slate-900">{c.symbol}</td>

@@ -6,28 +6,34 @@ Command-line utility and jazz music theory engine to analyze jazz standards, tra
 
 ## Features
 
-- **Tonal Center & Harmonic Journey Analysis**:
-  - Automatically identifies local tonal centers and key modulations throughout each tune.
-  - **Melody-Informed Modal Analysis**: Evaluates melody notes against minor chords to differentiate Natural Minor from **Dorian mode** and identify the underlying parent diatonic scale (e.g. $[ A \text{ dorian } (G \text{ notes}) ]$ in *Recorda Me*).
+- **Tonal Center, Form & Harmonic Journey Analysis**:
+  - Automatically identifies local tonal centers, key modulations, and iReal Pro form sections (`[A]`, `[B]`, `[C]`, boxed rehearsal marks).
+  - **Chord-Scale Mode & Roman Numeral Inference**: 3-tier mode inference (explicit `#11`/`alt`/`b9` extensions $\rightarrow$ melody-informed overrides $\rightarrow$ tonal-center function) plus Roman numeral labels (`ii-7`, `V7`, `IΔ7`, `iiø7`, `#iv°7`).
+  - **Parent-Scale Mode Grouping**: Groups diatonic `ii–V–I` progressions under a single parent scale on the score, only printing a new tag when the parent scale changes.
   - **Curated High-Contrast Color Palette**: Uses distinct, high-variety colors for adjacent tonal centers to ensure clear legibility on both screen and printed sheet music.
 - **Berklee-Style Harmonic Device Annotations**:
   - **$\text{ii-V-I}$ / $\text{ii}^\varnothing\text{-V-i}$ Brackets & Arrows**: Solid overhead brackets spanning $\text{ii-V}$ pairs with an arrow pointing to the target resolution chord.
-  - **Cadential Turnaround Hooks (`┐`)**: Terminal downward hooks for unresolved $\text{ii-V}$ cadences at phrase ends.
-  - **Tritone Substitutions**: Dashed brackets and arrows for $\text{ii-subV}$ and isolated $\text{subV}$.
-  - **Secondary Dominants**: Brackets and resolution arrows labeled relative to the home tonic ($\text{V/vi}$, $\text{V/ii}$, $\text{V/V}$, $\text{V/IV}$, etc.).
+  - **Turnarounds & Cadential Hooks (`┐`)**: Recognizes 4-chord `I - vi - ii - V` / `iii - vi - ii - V` turnarounds and unresolved phrase-end `ii-V` hooks.
+  - **Tritone Substitutions & Passing Diminished**: Dashed brackets for $\text{ii-subV}$, isolated $\text{subV}$, and `#iv°7` / `vii°7` passing diminished chords.
+  - **Secondary Dominants**: Brackets and resolution arrows labeled relative to the home tonic ($\text{V/vi}$, $\text{V/ii}$, $\text{V/V}$, $\text{V/iv}$, etc.).
   - **Phrygian Chromatic Neighbors & Modal Interchange**: Automatically recognizes $\flat\text{II}\Delta$ Phrygian neighbor chords and subdominant minor / modal interchange chords ($\text{iv}-7$, $\flat\text{VI}\Delta$, $\flat\text{VII}\Delta$).
   - **Multi-Measure Dominant Spanning**: Brackets expand across consecutive identical chords.
 - **Visual Lead Sheet Transcription (Scanned PDFs & Photos)**:
   - Transcribe scanned PDF charts or photos from your phone or Real Book directly into structured music data.
-  - Powered by **Google Gemini Vision LLM** (`gemini-2.0-flash` or `gemini-1.5-pro`) to extract measure numbers, chord symbols, beats, and key signatures.
-  - Flexible authentication with zero external dependencies: supports **Google Application Default Credentials (ADC)** (`gcloud auth application-default login`), OAuth bearer tokens (`ya29...`), and Google AI Studio keys (`AIzaSy...`).
+  - Powered by **Google Gemini Vision LLM** (`gemini-2.5-flash` or `gemini-2.5-pro`) to extract measure numbers, chord symbols, beats, and key signatures.
+  - Flexible authentication with zero external dependencies: supports **Google Application Default Credentials (ADC)** (`gcloud auth application-default login`), OAuth bearer tokens (`ya29...`), and browser-saved **BYOK** Google AI Studio keys (`AIzaSy...`).
+- **Full Companion PDF Packet (`--full`)**:
+  - Generates a multi-page PDF with the clean single-page Berklee-style score on Page 1 and a separate **Harmonic Overview** section on Page 2+ (LLM or deterministic narrative summary, modulation trajectory, Berklee devices, and engraved measure-by-measure table).
+- **Horn / Key Transposition & Melody Degrees**:
+  - Transpose any tune to **Concert (C)**, **B♭ Horn (+2)**, **E♭ Horn (+9)**, or any chromatic offset (`+1..+11` semitones).
+  - Annotate melody notes with their interval degree against the active chord (`R`, `9`, `#11`, `13`, `b7`, etc.).
+- **MobileSheets `.msf` Setlist Batch Processing (`jazz-tools batch`)**:
+  - Extracts all embedded charts from a MobileSheets `.msf` setlist, matches against the 1,400 built-in standards (or transcribes via Gemini Vision), and exports a `.zip` bundle with companion PDFs + `00_mobilesheets_import.csv` for one-step batch import back into MobileSheets.
 - **Voice-Led Guide Tone Companion Generator**:
   - Voices the **3rd and 7th** of every chord on the treble staff for the exact duration of each chord hold.
   - Connects two independent polyphonic voices (Voice 1 upper stems up, Voice 2 lower stems down) via minimal motion for smooth, stepwise voice leading.
-- **Smart Page Budgeting & Single-Page Guarantee**:
-  - Automatically breaks lines to natural musical phrases (4 bars/system for tunes $\le 24$ bars, 8 bars/system for 32-bar standards).
-  - Compact vertical spacing ensures charts fit cleanly on **exactly one page**.
 - **Multi-Format Ingestion**:
+  - **MobileSheets Setlists**: `.msf` binary setlist bundles.
   - **Visual Lead Sheets**: Scanned PDFs, PNG, JPEG, WebP.
   - **MusicXML**: Parses lead sheets from iReal Pro, MuseScore, Sibelius, or Finale.
   - **iReal Pro**: Directly imports from `irealb://` links, exported `.html` playlists, or forum chord charts.
@@ -144,7 +150,21 @@ jazz-tools chart.pdf
 
 ---
 
-### 4. Interactive Web Interface (`jazz-tools serve`)
+### 4. MobileSheets `.msf` Batch Setlist Export (`jazz-tools batch`)
+
+Extract an entire MobileSheets `.msf` setlist, generate companion PDFs in parallel, and package them with `00_mobilesheets_import.csv` for one-step batch import back into MobileSheets:
+
+```bash
+# Generate full companion PDFs + CSV bundle as a .zip:
+jazz-tools batch "12 3 2026.msf" --zip 12_3_2026_companion.zip --full
+
+# Or write directly to a folder and force Gemini Vision transcription on all embedded PDFs:
+jazz-tools batch "12 3 2026.msf" -o ./companion_setlist --transcribe --api-key AIzaSy...
+```
+
+---
+
+### 5. Interactive Web Interface (`jazz-tools serve`)
 
 Launch the built-in web interface and REST API server:
 
@@ -155,10 +175,10 @@ jazz-tools serve --port 8080
 Open [http://localhost:8080](http://localhost:8080) in your browser:
 
 - **Instant Search across 1,400 Jazz Standards**: Search by song title or composer (e.g. *Giant Steps*, *Autumn Leaves*, *Bill Evans*) with real-time autocompletion and one-click loading.
-- **Visual Chart Upload Dropzone**: Drag and drop any PDF or photo of a lead sheet to transcribe and analyze it automatically.
-- **Harmonic Modulation Trajectory**: Visual timeline of key changes rendered in a curated, high-contrast palette.
-- **Identified Berklee Harmonic Devices**: Detailed breakdown of $\text{ii-V-I}$ cadences, secondary dominants, and turnaround hooks.
-- **Interactive Notation & Exports**: Toggle between vector SVG and OpenSheetMusicDisplay, and download companion MusicXML or print-ready LilyPond PDFs with one click.
+- **Visual Chart & MobileSheets `.msf` Upload**: Drag and drop any PDF, photo, MusicXML, iReal, or `.msf` setlist bundle (async background processing with live progress).
+- **BYOK Gemini API Key**: Save your own Google AI Studio key in browser `localStorage` from the header (`Set Gemini Key`) or prompt modal—zero server-side key exposure.
+- **Score Controls & Transposition**: Toggle **Modes on Score**, **Roman Numerals**, and **Melody Degrees**, transpose between **Concert (C)**, **B♭ Horn (+2)**, **E♭ Horn (+9)**, or any chromatic interval, and download **LilyPond PDF** or **Full Companion PDF**.
+- **Harmonic Modulation Trajectory & Devices**: Visual timeline of key changes, form sections, Berklee devices, and measure-by-measure guide tones, Roman numerals, and modes.
 
 <p align="center">
   <img src="assets/web_ui_preview.png" alt="Interactive Web Interface Preview" width="750">
@@ -166,20 +186,25 @@ Open [http://localhost:8080](http://localhost:8080) in your browser:
 
 ---
 
-### 5. Annotation Controls & Options
+### 6. Annotation Controls & Options
 
-Fine-tune annotations according to your rehearsal or pedagogical needs:
+Fine-tune annotations, transposition, and PDF output according to your rehearsal or pedagogical needs:
 
 ```bash
 # Default: Berklee harmonic devices (ii-V brackets & arrows) enabled:
 jazz-tools companion Autumn_Leaves.musicxml --pdf
 
-# Also include tonal center key badges:
-jazz-tools companion Autumn_Leaves.musicxml --pdf --keys
-# or:
-jazz-tools companion Autumn_Leaves.musicxml --pdf --annotations all
+# Full Companion PDF (Score on Page 1 + Harmonic Overview & narrative on Page 2+):
+jazz-tools companion Autumn_Leaves.musicxml --pdf --full
 
-# Clean score with only chords and guide tones (no annotations):
+# Include parent-scale mode tags, Roman numerals, and melody chord-degrees:
+jazz-tools companion Autumn_Leaves.musicxml --pdf --modes --roman --melody-degrees
+
+# Transpose for Bb tenor/trumpet (+2) or Eb alto/bari (+9):
+jazz-tools companion "Autumn Leaves" --pdf --transpose bb
+
+# Include tonal center key badges or disable all annotations:
+jazz-tools companion Autumn_Leaves.musicxml --pdf --keys
 jazz-tools companion Autumn_Leaves.musicxml --pdf --annotations none
 
 # Manually override measures per system (e.g. 4 bars per line):

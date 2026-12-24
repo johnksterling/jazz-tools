@@ -66,6 +66,7 @@ type MelodyNoteDTO struct {
 	BeatOffset    float64 `json:"beatOffset"`
 	IsRest        bool    `json:"isRest"`
 	Lyric         string  `json:"lyric,omitempty"`
+	ChordDegree   string  `json:"chordDegree,omitempty"`
 }
 
 // MeasureDTO represents a measure containing chord events and optional melody notes.
@@ -95,24 +96,38 @@ type AnalyzeResponse struct {
 
 // parseTuneFromRequest extracts and decodes a Tune from JSON or multipart form.
 func (s *Server) parseTuneFromRequest(r *http.Request) (*jazz.Tune, error) {
+	transposeRaw := r.URL.Query().Get("transpose")
 	contentType := r.Header.Get("Content-Type")
+
+	applyTranspose := func(t *jazz.Tune, err error) (*jazz.Tune, error) {
+		if err != nil || t == nil {
+			return t, err
+		}
+		if semi := jazz.ParseTransposeParam(transposeRaw); semi != 0 {
+			jazz.TransposeTune(t, semi)
+		}
+		return t, nil
+	}
 
 	// 1. Multipart Form Upload
 	if strings.HasPrefix(contentType, "multipart/form-data") {
 		if err := r.ParseMultipartForm(20 << 20); err != nil { // 20MB limit
 			return nil, fmt.Errorf("failed to parse multipart form: %w", err)
 		}
+		if tVal := r.FormValue("transpose"); tVal != "" {
+			transposeRaw = tVal
+		}
 
 		if standard := r.FormValue("standard"); standard != "" {
-			return jazz.LoadTune(standard)
+			return applyTranspose(jazz.LoadTune(standard))
 		}
 
 		if sampleID := r.FormValue("sample"); sampleID != "" {
-			return s.loadSampleTune(sampleID)
+			return applyTranspose(s.loadSampleTune(sampleID))
 		}
 
 		if textContent := r.FormValue("content"); strings.TrimSpace(textContent) != "" {
-			return jazz.ParseTuneData(textContent)
+			return applyTranspose(jazz.ParseTuneData(textContent))
 		}
 
 		file, header, err := r.FormFile("file")
@@ -150,40 +165,44 @@ func (s *Server) parseTuneFromRequest(r *http.Request) (*jazz.Tune, error) {
 					apiKey = r.Header.Get("X-Gemini-API-Key")
 				}
 				model := r.FormValue("model")
-				return jazz.TranscribeChart(data, mime, jazz.TranscribeOptions{APIKey: apiKey, Model: model})
+				return applyTranspose(jazz.TranscribeChart(data, mime, jazz.TranscribeOptions{APIKey: apiKey, Model: model}))
 			}
 
-			return jazz.ParseTuneData(string(data))
+			return applyTranspose(jazz.ParseTuneData(string(data)))
 		}
 	}
 
 	// 2. JSON Body
 	if strings.HasPrefix(contentType, "application/json") || r.Body != nil {
 		var req struct {
-			Content  string `json:"content"`
-			Sample   string `json:"sample"`
-			Standard string `json:"standard"`
+			Content   string `json:"content"`
+			Sample    string `json:"sample"`
+			Standard  string `json:"standard"`
+			Transpose string `json:"transpose"`
 		}
 		dec := json.NewDecoder(r.Body)
 		if err := dec.Decode(&req); err == nil {
+			if req.Transpose != "" {
+				transposeRaw = req.Transpose
+			}
 			if req.Standard != "" {
-				return jazz.LoadTune(req.Standard)
+				return applyTranspose(jazz.LoadTune(req.Standard))
 			}
 			if req.Sample != "" {
-				return s.loadSampleTune(req.Sample)
+				return applyTranspose(s.loadSampleTune(req.Sample))
 			}
 			if strings.TrimSpace(req.Content) != "" {
-				return jazz.ParseTuneData(req.Content)
+				return applyTranspose(jazz.ParseTuneData(req.Content))
 			}
 		}
 	}
 
 	// 3. Fallback to query params (useful for GET / test queries)
 	if standard := r.URL.Query().Get("standard"); standard != "" {
-		return jazz.LoadTune(standard)
+		return applyTranspose(jazz.LoadTune(standard))
 	}
 	if sampleID := r.URL.Query().Get("sample"); sampleID != "" {
-		return s.loadSampleTune(sampleID)
+		return applyTranspose(s.loadSampleTune(sampleID))
 	}
 
 	return nil, fmt.Errorf("no tune content provided (provide 'content', upload a 'file', select a 'sample', or search a 'standard')")
@@ -311,6 +330,7 @@ func buildAnalyzeResponse(tune *jazz.Tune) AnalyzeResponse {
 				BeatOffset:    mn.BeatOffset,
 				IsRest:        mn.IsRest,
 				Lyric:         mn.Lyric,
+				ChordDegree:   mn.ChordDegree,
 			})
 		}
 		measuresDTO = append(measuresDTO, mDTO)
@@ -360,6 +380,7 @@ func (s *Server) handleCompanionPDF(w http.ResponseWriter, r *http.Request) {
 	var fullReport bool
 	var showModes bool
 	var showRoman bool
+	var showMelodyDeg bool
 	var apiKey, model string
 
 	if qFull := r.URL.Query().Get("full"); qFull == "1" || strings.EqualFold(qFull, "true") {
@@ -371,6 +392,9 @@ func (s *Server) handleCompanionPDF(w http.ResponseWriter, r *http.Request) {
 	if qRoman := r.URL.Query().Get("roman"); qRoman == "1" || strings.EqualFold(qRoman, "true") {
 		showRoman = true
 	}
+	if qDeg := r.URL.Query().Get("melodyDegrees"); qDeg == "1" || strings.EqualFold(qDeg, "true") {
+		showMelodyDeg = true
+	}
 
 	contentType := r.Header.Get("Content-Type")
 	if strings.HasPrefix(contentType, "application/json") && r.Body != nil {
@@ -378,11 +402,12 @@ func (s *Server) handleCompanionPDF(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 			var meta struct {
-				Full   bool   `json:"full"`
-				Modes  bool   `json:"modes"`
-				Roman  bool   `json:"roman"`
-				APIKey string `json:"apiKey"`
-				Model  string `json:"model"`
+				Full          bool   `json:"full"`
+				Modes         bool   `json:"modes"`
+				Roman         bool   `json:"roman"`
+				MelodyDegrees bool   `json:"melodyDegrees"`
+				APIKey        string `json:"apiKey"`
+				Model         string `json:"model"`
 			}
 			if json.Unmarshal(bodyBytes, &meta) == nil {
 				if meta.Full {
@@ -393,6 +418,9 @@ func (s *Server) handleCompanionPDF(w http.ResponseWriter, r *http.Request) {
 				}
 				if meta.Roman {
 					showRoman = true
+				}
+				if meta.MelodyDegrees {
+					showMelodyDeg = true
 				}
 				apiKey = meta.APIKey
 				model = meta.Model
@@ -416,6 +444,9 @@ func (s *Server) handleCompanionPDF(w http.ResponseWriter, r *http.Request) {
 		if rVal := r.FormValue("roman"); rVal == "1" || strings.EqualFold(rVal, "true") {
 			showRoman = true
 		}
+		if dVal := r.FormValue("melodyDegrees"); dVal == "1" || strings.EqualFold(dVal, "true") {
+			showMelodyDeg = true
+		}
 		if apiKey == "" {
 			apiKey = r.FormValue("apiKey")
 		}
@@ -430,6 +461,7 @@ func (s *Server) handleCompanionPDF(w http.ResponseWriter, r *http.Request) {
 	cfg := jazz.DefaultAnnotationConfig()
 	cfg.ShowModes = showModes
 	cfg.ShowRoman = showRoman
+	cfg.ShowMelodyDegrees = showMelodyDeg
 
 	pdfOpts := jazz.CompanionPDFOptions{
 		BarsPerLine:           0, // auto
@@ -498,6 +530,7 @@ type CompanionSVGResponse struct {
 func (s *Server) handleCompanionSVG(w http.ResponseWriter, r *http.Request) {
 	showModes := r.URL.Query().Get("modes") == "1" || strings.EqualFold(r.URL.Query().Get("modes"), "true")
 	showRoman := r.URL.Query().Get("roman") == "1" || strings.EqualFold(r.URL.Query().Get("roman"), "true")
+	showMelodyDeg := r.URL.Query().Get("melodyDegrees") == "1" || strings.EqualFold(r.URL.Query().Get("melodyDegrees"), "true")
 	tune, err := s.parseTuneFromRequest(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -507,6 +540,7 @@ func (s *Server) handleCompanionSVG(w http.ResponseWriter, r *http.Request) {
 	cfg := jazz.DefaultAnnotationConfig()
 	cfg.ShowModes = showModes
 	cfg.ShowRoman = showRoman
+	cfg.ShowMelodyDegrees = showMelodyDeg
 	bars := 0 // auto
 
 	lyStr, err := jazz.GenerateLilyPondScoreWithAnnotationConfig(tune, bars, cfg)

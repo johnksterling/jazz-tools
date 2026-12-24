@@ -36,6 +36,7 @@ type MelodyNote struct {
 	IsChord       bool   // true if stacked on previous note in MusicXML (harmony note)
 	Tie           string // "start", "stop", or ""
 	Lyric         string // lyric syllable if present
+	ChordDegree   string // e.g. "R", "9", "3", "#11", "13", "b7"
 }
 
 // PitchName returns pitch name with octave (e.g. "Eb4", "G3", or "Rest").

@@ -31,6 +31,7 @@ export interface MelodyNoteDTO {
   beatOffset: number;
   isRest: boolean;
   lyric?: string;
+  chordDegree?: string;
 }
 
 export interface ChordDTO {

@@ -24,6 +24,82 @@ func AnalyzeChordModes(tune *Tune) {
 			tc.RomanNumeral = inferRomanNumeral(*tc)
 		}
 	}
+
+	AnnotateMelodyDegrees(tune)
+}
+
+// AnnotateMelodyDegrees labels each non-rest melody note with its interval degree
+// relative to the active chord (e.g., "R", "b9", "9", "b3", "3", "11", "#11", "5", "b13", "13", "b7", "7").
+func AnnotateMelodyDegrees(tune *Tune) {
+	if tune == nil {
+		return
+	}
+	var lastChord *TimedChord
+	for mIdx := range tune.Measures {
+		m := &tune.Measures[mIdx]
+		for nIdx := range m.Melody {
+			n := &m.Melody[nIdx]
+			if n.IsRest || n.Pitch == nil {
+				n.ChordDegree = ""
+				continue
+			}
+			active := lastChord
+			for cIdx := range m.Chords {
+				c := &m.Chords[cIdx]
+				if c.BeatOffset <= n.BeatOffset+0.05 {
+					active = c
+				}
+			}
+			if active == nil && len(m.Chords) > 0 {
+				active = &m.Chords[0]
+			}
+			if active == nil {
+				continue
+			}
+			lastChord = active
+			d := semitoneDistance(active.Chord.Root.Name(), n.Pitch.Name())
+			n.ChordDegree = chordDegreeLabel(d, active.Chord.Quality)
+		}
+	}
+}
+
+func chordDegreeLabel(semitones int, q ChordQuality) string {
+	switch semitones % 12 {
+	case 0:
+		return "R"
+	case 1:
+		return "b9"
+	case 2:
+		return "9"
+	case 3:
+		if q == QualityDominant7 || q == QualityMajor7 || q == QualityMajor6 || q == QualityMajorTriad {
+			return "#9"
+		}
+		return "b3"
+	case 4:
+		return "3"
+	case 5:
+		return "11"
+	case 6:
+		if q == QualityHalfDiminished || q == QualityDiminished7 {
+			return "b5"
+		}
+		return "#11"
+	case 7:
+		return "5"
+	case 8:
+		return "b13"
+	case 9:
+		if q == QualityDiminished7 {
+			return "bb7"
+		}
+		return "13"
+	case 10:
+		return "b7"
+	case 11:
+		return "7"
+	}
+	return ""
 }
 
 func inferRomanNumeral(tc TimedChord) string {

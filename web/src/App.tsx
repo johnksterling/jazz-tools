@@ -4,6 +4,7 @@ import { HarmonicJourney } from './components/HarmonicJourney';
 import { DevicesList } from './components/DevicesList';
 import { ChordsTable } from './components/ChordsTable';
 import { ScoreViewer } from './components/ScoreViewer';
+import { GuideTonePlayer } from './components/GuideTonePlayer';
 import { Music, FileText, Download, Play, Upload, RefreshCw, AlertCircle, Search, Camera, Sparkles, Key } from 'lucide-react';
 
 const POPULAR_STANDARDS = [
@@ -46,6 +47,8 @@ export const App: React.FC = () => {
   const [showMelodyDegrees, setShowMelodyDegrees] = useState<boolean>(false);
   const [transposeSemitones, setTransposeSemitones] = useState<string>('0');
   const [lastPayload, setLastPayload] = useState<{ sample?: string; content?: string; file?: File; standard?: string }>({ standard: 'Autumn Leaves' });
+  const [activeBar, setActiveBar] = useState<number | null>(null);
+  const [activeChordIdx, setActiveChordIdx] = useState<number | null>(null);
 
   // Results & status
   const [loading, setLoading] = useState<boolean>(false);
@@ -1049,6 +1052,16 @@ export const App: React.FC = () => {
               </div>
             </div>
 
+            {/* Web Audio Guide-Tone Player */}
+            <GuideTonePlayer
+              measures={analysis.measures}
+              timeSignature={analysis.timeSignature}
+              onPositionChange={(bar, cIdx) => {
+                setActiveBar(bar);
+                setActiveChordIdx(cIdx);
+              }}
+            />
+
             {/* Harmonic Journey Bar */}
             <HarmonicJourney spans={analysis.journeySpans} />
 
@@ -1066,7 +1079,7 @@ export const App: React.FC = () => {
             )}
 
             {/* Measure & Chords Table */}
-            <ChordsTable measures={analysis.measures} />
+            <ChordsTable measures={analysis.measures} activeBar={activeBar} activeChordIdx={activeChordIdx} />
           </div>
         )}
       </main>
